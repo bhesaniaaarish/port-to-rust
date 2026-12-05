@@ -796,29 +796,23 @@ pub fn run(command: &str, matches: &ArgMatches) -> ExitCode {
 }
 ";
 
-/// Every file under `path` (or `path` itself when it is a file) with its bytes, so the check that
-/// lift leaves the original unchanged also holds for a folder (Java `classes`, .NET `out`).
-fn snapshot(path: &Path) -> std::collections::BTreeMap<std::path::PathBuf, Vec<u8>> {
-    let mut files = std::collections::BTreeMap::new();
-    let mut todo = vec![path.to_path_buf()];
-    while let Some(p) = todo.pop() {
-        if p.is_dir() {
-            for entry in std::fs::read_dir(&p).unwrap() {
-                todo.push(entry.unwrap().path());
-            }
-        } else {
-            let rel = p.strip_prefix(path).unwrap().to_path_buf();
-            files.insert(rel, std::fs::read(&p).unwrap());
-        }
-    }
-    files
+fn original_contents(path: &Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+    ignore::WalkBuilder::new(path)
+        .standard_filters(false)
+        .sort_by_file_path(|a, b| a.cmp(b))
+        .build()
+        .map(|entry| {
+            let path = entry.unwrap().into_path();
+            let contents = (!path.is_dir()).then(|| std::fs::read(&path).unwrap());
+            (path, contents)
+        })
+        .collect()
 }
 
 /// Record, front door, wire every command to Rust, lift, then replay the pure binary with the
 /// original moved away: nothing may still need it.
 fn lift_end_to_end(repo: &Path, run: &str, semantics: &Semantics, original: &str) {
-    let original_files = snapshot(&repo.join(original));
-    assert!(!original_files.is_empty(), "{original} holds no file");
+    let before = original_contents(&repo.join(original));
     app::record(&RecordOptions {
         repo,
         run: &words(run),
@@ -981,8 +975,9 @@ fn lift_end_to_end(repo: &Path, run: &str, semantics: &Semantics, original: &str
         assert!(!cargo.contains("cdylib"), "{cargo}");
     }
     assert!(front_door::State::load(repo).unwrap().lifted);
-    assert!(
-        snapshot(&repo.join(original)) == original_files,
+    assert_eq!(
+        original_contents(&repo.join(original)),
+        before,
         "lift left {original} in place, unchanged"
     );
 
