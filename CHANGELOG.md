@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Java: a method that takes or returns `java.math.BigDecimal` or `BigInteger` still stays in Java, but its reason now calls it an immutable JDK value, suggests a `public static` seam that takes and returns its `toString()` text, and is no longer passed to its callers, so such a seam over money code can be bridged. A method that also reads a singleton, a static field, the clock or the default locale keeps that reason, and callers inherit it as before.
+- Skill: `payment-switch.md` for porting a legacy Java payment switch or payments app with its exact behavior: seams for `BigDecimal`, singletons and the clock, the inputs that prove money code (message shapes, amounts, rounding ties, thresholds, dates), the Java traps that differ in Rust, and planting tempting fixes to check the recording. `languages/java.md` gains Unicode digits in `Long.parseLong` and `BigDecimal`, `trim`, `split`, `Math.abs` and the held-out note.
+- `scripts/scan-pii.py`: finds card numbers (Luhn), 12-digit identity numbers (Verhoeff), Indian mobile numbers, payment addresses and emails in recordings and inputs before they are committed, and writes masked copies that keep length, format and check digits.
 - MCP: a `build_failed` from a call whose path is a repository (`app_front_door`, `app_wire`,
   `app_drift`, `app_lift`) says the compiler errors to fix are in `<repo>/rust/app`, instead of
   `rust-anything build <repo>`, which builds unit crates and failed on the folder it named. Calls
