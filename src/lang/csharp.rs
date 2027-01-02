@@ -979,13 +979,33 @@ fn method_export(
 }
 
 fn collect(node: Node, namespace: &str, path: &str, source: &str, out: &mut Vec<ExportedFn>) {
+    collect_members(named_children(node), namespace, path, source, out);
+}
+
+fn collect_members(
+    children: Vec<Node>,
+    namespace: &str,
+    path: &str,
+    source: &str,
+    out: &mut Vec<ExportedFn>,
+) {
     let mut namespace = namespace.to_string();
-    for child in named_children(node) {
+    for child in children {
         match child.kind() {
             "file_scoped_namespace_declaration" => {
-                namespace = child
+                let name = child
                     .child_by_field_name("name")
                     .map_or(String::new(), |n| text(n, source).to_string());
+                // The declarations that follow `namespace X;` are children of this node in
+                // tree-sitter-c-sharp 0.25 and were siblings of it in 0.24. Read them here,
+                // under the namespace the directive set, and keep it for the siblings too.
+                let named = child.child_by_field_name("name").map(|n| n.id());
+                let members = named_children(child)
+                    .into_iter()
+                    .filter(|c| Some(c.id()) != named)
+                    .collect();
+                collect_members(members, &name, path, source, out);
+                namespace = name;
             }
             "namespace_declaration" => {
                 let name = child
